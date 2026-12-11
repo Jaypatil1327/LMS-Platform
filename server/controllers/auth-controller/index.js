@@ -2,8 +2,19 @@ const User = require("../../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
+const ALLOWED_ROLES = new Set(["user", "instructor"]);
+
 const registerUser = async (req, res) => {
   const { userName, userEmail, password, role } = req.body;
+
+  if (!userName || !userEmail || !password) {
+    return res.status(400).json({
+      success: false,
+      message: "User name, email, and password are required",
+    });
+  }
+
+  const normalizedRole = ALLOWED_ROLES.has(role) ? role : "user";
 
   const existingUser = await User.findOne({
     $or: [{ userEmail }, { userName }],
@@ -20,7 +31,7 @@ const registerUser = async (req, res) => {
   const newUser = new User({
     userName,
     userEmail,
-    role,
+    role: normalizedRole,
     password: hashPassword,
   });
 
@@ -51,7 +62,7 @@ const loginUser = async (req, res) => {
       userEmail: checkUser.userEmail,
       role: checkUser.role,
     },
-    "JWT_SECRET",
+    process.env.JWT_SECRET || "JWT_SECRET",
     { expiresIn: "120m" }
   );
 

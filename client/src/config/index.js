@@ -48,6 +48,7 @@ export const initialSignUpFormData = {
   userName: "",
   userEmail: "",
   password: "",
+  role: "user",
 };
 
 export const languageOptions = [
@@ -130,10 +131,10 @@ export const courseLandingPageFormControls = [
   },
   {
     name: "pricing",
-    label: "Pricing",
+    label: "Pricing (₹ INR)",
     componentType: "input",
     type: "number",
-    placeholder: "Enter course pricing",
+    placeholder: "Enter course pricing in INR",
   },
   {
     name: "objectives",

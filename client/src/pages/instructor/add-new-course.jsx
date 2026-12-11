@@ -15,6 +15,7 @@ import {
   fetchInstructorCourseDetailsService,
   updateCourseByIdService,
 } from "@/services";
+import { ArrowLeft, CheckCircle2, Circle } from "lucide-react";
 import { useContext, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -32,8 +33,6 @@ function AddNewCoursePage() {
   const navigate = useNavigate();
   const params = useParams();
 
-  console.log(params);
-
   function isEmpty(value) {
     if (Array.isArray(value)) {
       return value.length === 0;
@@ -42,30 +41,48 @@ function AddNewCoursePage() {
     return value === "" || value === null || value === undefined;
   }
 
+  const isCurriculumComplete =
+    courseCurriculumFormData.length > 0 &&
+    courseCurriculumFormData.every(
+      (item) =>
+        !isEmpty(item.title) &&
+        !isEmpty(item.videoUrl) &&
+        !isEmpty(item.public_id)
+    );
+
+  const hasFreePreview = courseCurriculumFormData.some(
+    (item) => Boolean(item.freePreview)
+  );
+
+  const isLandingComplete = Object.entries(courseLandingFormData)
+    .filter(([key]) => key !== "image")
+    .every(([, value]) => !isEmpty(value));
+
+  const isImageUploaded = !isEmpty(courseLandingFormData?.image);
+
   function validateFormData() {
-    for (const key in courseLandingFormData) {
-      if (isEmpty(courseLandingFormData[key])) {
-        return false;
-      }
+    return (
+      isLandingComplete &&
+      isImageUploaded &&
+      isCurriculumComplete &&
+      hasFreePreview
+    );
+  }
+
+  function getMissingRequirementHint() {
+    if (!isCurriculumComplete) {
+      return "Add a title and video to every lecture in Curriculum";
     }
-
-    let hasFreePreview = false;
-
-    for (const item of courseCurriculumFormData) {
-      if (
-        isEmpty(item.title) ||
-        isEmpty(item.videoUrl) ||
-        isEmpty(item.public_id)
-      ) {
-        return false;
-      }
-
-      if (item.freePreview) {
-        hasFreePreview = true; //found at least one free preview
-      }
+    if (!hasFreePreview) {
+      return "Turn on Free Preview for at least 1 lecture";
     }
-
-    return hasFreePreview;
+    if (!isLandingComplete) {
+      return "Complete all fields in Course Landing Page";
+    }
+    if (!isImageUploaded) {
+      return "Upload a course cover image in Settings";
+    }
+    return "";
   }
 
   async function handleCreateCourse() {
@@ -93,8 +110,6 @@ function AddNewCoursePage() {
       navigate(-1);
       setCurrentEditedCourseId(null);
     }
-
-    console.log(courseFinalFormData, "courseFinalFormData");
   }
 
   async function fetchCurrentCourseDetails() {
@@ -111,12 +126,9 @@ function AddNewCoursePage() {
         return acc;
       }, {});
 
-      console.log(setCourseFormData, response?.data, "setCourseFormData");
       setCourseLandingFormData(setCourseFormData);
       setCourseCurriculumFormData(response?.data?.curriculum);
     }
-
-    console.log(response, "response");
   }
 
   useEffect(() => {
@@ -127,30 +139,99 @@ function AddNewCoursePage() {
     if (params?.courseId) setCurrentEditedCourseId(params?.courseId);
   }, [params?.courseId]);
 
-  console.log(params, currentEditedCourseId, "params");
+  const checklist = [
+    { label: "Lectures complete", done: isCurriculumComplete },
+    { label: "1+ Free Preview", done: hasFreePreview },
+    { label: "Landing details", done: isLandingComplete },
+    { label: "Cover image", done: isImageUploaded },
+  ];
+
+  const isFormValid = validateFormData();
+  const missingHint = getMissingRequirementHint();
 
   return (
-    <div className="container mx-auto p-4">
-      <div className="flex justify-between">
-        <h1 className="text-3xl font-extrabold mb-5">Create a new course</h1>
-        <Button
-          disabled={!validateFormData()}
-          className="text-sm tracking-wider font-bold px-8"
-          onClick={handleCreateCourse}
-        >
-          SUBMIT
-        </Button>
+    <div className="min-h-screen bg-slate-50">
+      <div className="bg-white border-b sticky top-0 z-30">
+        <div className="container mx-auto px-4 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/instructor")}
+              className="gap-1.5 text-slate-600"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                {currentEditedCourseId !== null
+                  ? "Edit Course"
+                  : "Create a New Course"}
+              </h1>
+              <p className="text-xs text-slate-500">
+                Complete all three tabs to publish your course
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {!isFormValid && missingHint ? (
+              <span className="hidden lg:inline-block text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full font-medium">
+                {missingHint}
+              </span>
+            ) : null}
+            <Button
+              disabled={!isFormValid}
+              className="text-sm tracking-wider font-bold px-8"
+              onClick={handleCreateCourse}
+            >
+              SUBMIT
+            </Button>
+          </div>
+        </div>
       </div>
-      <Card>
-        <CardContent>
-          <div className="container mx-auto p-4">
-            <Tabs defaultValue="curriculum" className="space-y-4">
-              <TabsList>
-                <TabsTrigger value="curriculum">Curriculum</TabsTrigger>
-                <TabsTrigger value="course-landing-page">
-                  Course Landing Page
+
+      <div className="container mx-auto px-4 lg:px-8 py-6 space-y-5">
+        <div className="flex flex-wrap items-center gap-2.5 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">
+            Publish Checklist:
+          </span>
+          {checklist.map((item) => (
+            <span
+              key={item.label}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${
+                item.done
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-slate-50 border-slate-200 text-slate-500"
+              }`}
+            >
+              {item.done ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Circle className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              {item.label}
+            </span>
+          ))}
+        </div>
+
+        <Card className="shadow-sm border-slate-200">
+          <CardContent className="p-4 sm:p-6">
+            <Tabs defaultValue="curriculum" className="space-y-6">
+              <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-3 h-11 p-1 bg-slate-100">
+                <TabsTrigger value="curriculum" className="font-semibold">
+                  1. Curriculum
                 </TabsTrigger>
-                <TabsTrigger value="settings">Settings</TabsTrigger>
+                <TabsTrigger
+                  value="course-landing-page"
+                  className="font-semibold"
+                >
+                  2. Landing Page
+                </TabsTrigger>
+                <TabsTrigger value="settings" className="font-semibold">
+                  3. Settings
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="curriculum">
                 <CourseCurriculum />
@@ -162,9 +243,9 @@ function AddNewCoursePage() {
                 <CourseSettings />
               </TabsContent>
             </Tabs>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import axiosInstance from "@/api/axiosInstance";
 export async function registerService(formData) {
   const { data } = await axiosInstance.post("/auth/register", {
     ...formData,
-    role: "user",
+    role: formData?.role || "user",
   });
 
   return data;
@@ -110,16 +110,11 @@ export async function createPaymentService(formData) {
   return data;
 }
 
-export async function captureAndFinalizePaymentService(
-  paymentId,
-  payerId,
-  orderId
-) {
-  const { data } = await axiosInstance.post(`/student/order/capture`, {
-    paymentId,
-    payerId,
-    orderId,
-  });
+export async function captureAndFinalizePaymentService(paymentData) {
+  const { data } = await axiosInstance.post(
+    `/student/order/capture`,
+    paymentData
+  );
 
   return data;
 }

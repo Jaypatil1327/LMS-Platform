@@ -16,28 +16,55 @@ export default function AuthProvider({ children }) {
 
   async function handleRegisterUser(event) {
     event.preventDefault();
-    const data = await registerService(signUpFormData);
+    try {
+      const data = await registerService(signUpFormData);
+      if (data?.success) {
+        setSignUpFormData(initialSignUpFormData);
+      }
+      return data;
+    } catch (error) {
+      return (
+        error?.response?.data || {
+          success: false,
+          message: "Registration failed. Please try again.",
+        }
+      );
+    }
   }
 
   async function handleLoginUser(event) {
     event.preventDefault();
-    const data = await loginService(signInFormData);
-    console.log(data, "datadatadatadatadata");
+    try {
+      const data = await loginService(signInFormData);
 
-    if (data.success) {
-      sessionStorage.setItem(
-        "accessToken",
-        JSON.stringify(data.data.accessToken)
-      );
-      setAuth({
-        authenticate: true,
-        user: data.data.user,
-      });
-    } else {
+      if (data.success) {
+        sessionStorage.setItem(
+          "accessToken",
+          JSON.stringify(data.data.accessToken)
+        );
+        setAuth({
+          authenticate: true,
+          user: data.data.user,
+        });
+      } else {
+        setAuth({
+          authenticate: false,
+          user: null,
+        });
+      }
+
+      return data;
+    } catch (error) {
       setAuth({
         authenticate: false,
         user: null,
       });
+      return (
+        error?.response?.data || {
+          success: false,
+          message: "Invalid credentials. Please try again.",
+        }
+      );
     }
   }
 

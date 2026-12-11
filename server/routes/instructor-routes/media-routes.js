@@ -1,4 +1,5 @@
 const express = require("express");
+const fs = require("fs");
 const multer = require("multer");
 const {
   uploadMediaToCloudinary,
@@ -20,6 +21,10 @@ router.post("/upload", upload.single("file"), async (req, res) => {
     console.log(e);
 
     res.status(500).json({ success: false, message: "Error uploading file" });
+  } finally {
+    if (req.file?.path) {
+      fs.unlink(req.file.path, () => {});
+    }
   }
 });
 
@@ -65,6 +70,14 @@ router.post("/bulk-upload", upload.array("files", 10), async (req, res) => {
     res
       .status(500)
       .json({ success: false, message: "Error in bulk uploading files" });
+  } finally {
+    if (Array.isArray(req.files)) {
+      req.files.forEach((fileItem) => {
+        if (fileItem?.path) {
+          fs.unlink(fileItem.path, () => {});
+        }
+      });
+    }
   }
 });
 

@@ -10,6 +10,8 @@ const OrderSchema = new mongoose.Schema({
   orderDate: Date,
   paymentId: String,
   payerId: String,
+  razorpayOrderId: String,
+  razorpaySignature: String,
   instructorId: String,
   instructorName: String,
   courseImage: String,

@@ -17,7 +17,7 @@ import {
   checkCoursePurchaseInfoService,
   fetchStudentViewCourseListService,
 } from "@/services";
-import { ArrowUpDownIcon } from "lucide-react";
+import { ArrowUpDownIcon, BookOpen, X } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -125,18 +125,54 @@ function StudentViewCoursesPage() {
 
   console.log(loadingState, "loadingState");
 
+  const activeFilterCount = Object.values(filters || {}).reduce(
+    (sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0),
+    0
+  );
+
+  function handleClearFilters() {
+    setFilters({});
+    sessionStorage.removeItem("filters");
+  }
+
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-4">All Courses</h1>
-      <div className="flex flex-col md:flex-row gap-4">
-        <aside className="w-full md:w-64 space-y-4">
-          <div>
+    <div className="container mx-auto px-4 lg:px-8 py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+            All Courses
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Filter by category, level, or language to find the right course
+          </p>
+        </div>
+        {activeFilterCount > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleClearFilters}
+            className="gap-1.5 self-start sm:self-auto"
+          >
+            <X className="h-4 w-4" />
+            Clear Filters ({activeFilterCount})
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col md:flex-row gap-6">
+        <aside className="w-full md:w-64 shrink-0">
+          <div className="border rounded-xl bg-white shadow-sm divide-y">
             {Object.keys(filterOptions).map((ketItem) => (
-              <div className="p-4 border-b">
-                <h3 className="font-bold mb-3">{ketItem.toUpperCase()}</h3>
-                <div className="grid gap-2 mt-2">
+              <div key={ketItem} className="p-4">
+                <h3 className="font-bold text-xs tracking-wider text-slate-500 mb-3">
+                  {ketItem.replace(/([A-Z])/g, " $1").toUpperCase()}
+                </h3>
+                <div className="grid gap-2.5 mt-2">
                   {filterOptions[ketItem].map((option) => (
-                    <Label className="flex font-medium items-center gap-3">
+                    <Label
+                      key={option.id}
+                      className="flex font-medium items-center gap-3 cursor-pointer text-sm text-slate-700"
+                    >
                       <Checkbox
                         checked={
                           filters &&
@@ -157,16 +193,20 @@ function StudentViewCoursesPage() {
           </div>
         </aside>
         <main className="flex-1">
-          <div className="flex justify-end items-center mb-4 gap-5">
+          <div className="flex justify-between items-center mb-4 gap-5 bg-slate-50 px-4 py-2.5 rounded-xl border">
+            <span className="text-sm text-slate-700 font-semibold">
+              {studentViewCoursesList.length}{" "}
+              {studentViewCoursesList.length === 1 ? "Result" : "Results"}
+            </span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="flex items-center gap-2 p-5"
+                  className="flex items-center gap-2 bg-white"
                 >
                   <ArrowUpDownIcon className="h-4 w-4" />
-                  <span className="text-[16px] font-medium">Sort By</span>
+                  <span className="text-sm font-medium">Sort By</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[180px]">
@@ -185,53 +225,66 @@ function StudentViewCoursesPage() {
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <span className="text-sm text-black font-bold">
-              {studentViewCoursesList.length} Results
-            </span>
           </div>
           <div className="space-y-4">
             {studentViewCoursesList && studentViewCoursesList.length > 0 ? (
               studentViewCoursesList.map((courseItem) => (
                 <Card
                   onClick={() => handleCourseNavigate(courseItem?._id)}
-                  className="cursor-pointer"
+                  className="cursor-pointer hover:shadow-md transition-shadow overflow-hidden"
                   key={courseItem?._id}
                 >
-                  <CardContent className="flex gap-4 p-4">
-                    <div className="w-48 h-32 flex-shrink-0">
+                  <CardContent className="flex flex-col sm:flex-row gap-4 p-4">
+                    <div className="w-full sm:w-52 h-36 flex-shrink-0 rounded-lg overflow-hidden bg-slate-100">
                       <img
                         src={courseItem?.image}
-                        className="w-ful h-full object-cover"
+                        alt={courseItem?.title}
+                        className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="flex-1">
-                      <CardTitle className="text-xl mb-2">
-                        {courseItem?.title}
-                      </CardTitle>
-                      <p className="text-sm text-gray-600 mb-1">
-                        Created By{" "}
-                        <span className="font-bold">
-                          {courseItem?.instructorName}
-                        </span>
-                      </p>
-                      <p className="text-[16px] text-gray-600 mt-3 mb-2">
-                        {`${courseItem?.curriculum?.length} ${
-                          courseItem?.curriculum?.length <= 1
-                            ? "Lecture"
-                            : "Lectures"
-                        } - ${courseItem?.level.toUpperCase()} Level`}
-                      </p>
-                      <p className="font-bold text-lg">
-                        ${courseItem?.pricing}
+                    <div className="flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                            {courseItem?.level}
+                          </span>
+                          <span className="text-xs text-slate-500 flex items-center gap-1">
+                            <BookOpen className="h-3.5 w-3.5" />
+                            {`${courseItem?.curriculum?.length} ${
+                              courseItem?.curriculum?.length <= 1
+                                ? "Lecture"
+                                : "Lectures"
+                            }`}
+                          </span>
+                        </div>
+                        <CardTitle className="text-xl mb-1 text-slate-900">
+                          {courseItem?.title}
+                        </CardTitle>
+                        <p className="text-sm text-slate-500">
+                          Created by{" "}
+                          <span className="font-semibold text-slate-700">
+                            {courseItem?.instructorName}
+                          </span>
+                        </p>
+                      </div>
+                      <p className="font-extrabold text-xl text-slate-900 mt-3">
+                        ₹{courseItem?.pricing}
                       </p>
                     </div>
                   </CardContent>
                 </Card>
               ))
             ) : loadingState ? (
-              <Skeleton />
+              <Skeleton className="h-40 w-full rounded-xl" />
             ) : (
-              <h1 className="font-extrabold text-4xl">No Courses Found</h1>
+              <div className="text-center py-16 border rounded-xl bg-slate-50">
+                <h2 className="font-bold text-2xl text-slate-800">
+                  No Courses Found
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">
+                  Try clearing or adjusting your active filters.
+                </p>
+              </div>
             )}
           </div>
         </main>

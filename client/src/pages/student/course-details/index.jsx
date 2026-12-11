@@ -13,7 +13,7 @@ import VideoPlayer from "@/components/video-player";
 import { AuthContext } from "@/context/auth-context";
 import { StudentContext } from "@/context/student-context";
 import {
-  checkCoursePurchaseInfoService,
+  captureAndFinalizePaymentService,
   createPaymentService,
   fetchStudentViewCourseDetailsService,
 } from "@/services";
@@ -36,7 +36,8 @@ function StudentViewCourseDetailsPage() {
   const [displayCurrentVideoFreePreview, setDisplayCurrentVideoFreePreview] =
     useState(null);
   const [showFreePreviewDialog, setShowFreePreviewDialog] = useState(false);
-  const [approvalUrl, setApprovalUrl] = useState("");
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
   const navigate = useNavigate();
   const { id } = useParams();
   const location = useLocation();
@@ -74,34 +75,117 @@ function StudentViewCourseDetailsPage() {
     setDisplayCurrentVideoFreePreview(getCurrentVideoInfo?.videoUrl);
   }
 
+  function loadRazorpayScript() {
+    return new Promise((resolve) => {
+      if (window.Razorpay) {
+        resolve(true);
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  }
+
   async function handleCreatePayment() {
-    const paymentPayload = {
-      userId: auth?.user?._id,
-      userName: auth?.user?.userName,
-      userEmail: auth?.user?.userEmail,
-      orderStatus: "pending",
-      paymentMethod: "paypal",
-      paymentStatus: "initiated",
-      orderDate: new Date(),
-      paymentId: "",
-      payerId: "",
-      instructorId: studentViewCourseDetails?.instructorId,
-      instructorName: studentViewCourseDetails?.instructorName,
-      courseImage: studentViewCourseDetails?.image,
-      courseTitle: studentViewCourseDetails?.title,
-      courseId: studentViewCourseDetails?._id,
-      coursePricing: studentViewCourseDetails?.pricing,
-    };
+    setPaymentError("");
+    setIsProcessingPayment(true);
 
-    console.log(paymentPayload, "paymentPayload");
-    const response = await createPaymentService(paymentPayload);
+    try {
+      const isSdkLoaded = await loadRazorpayScript();
+      if (!isSdkLoaded) {
+        setPaymentError("Failed to load Razorpay checkout. Please try again.");
+        setIsProcessingPayment(false);
+        return;
+      }
 
-    if (response.success) {
-      sessionStorage.setItem(
-        "currentOrderId",
-        JSON.stringify(response?.data?.orderId)
-      );
-      setApprovalUrl(response?.data?.approveUrl);
+      const paymentPayload = {
+        userId: auth?.user?._id,
+        userName: auth?.user?.userName,
+        userEmail: auth?.user?.userEmail,
+        orderStatus: "pending",
+        paymentMethod: "razorpay",
+        paymentStatus: "initiated",
+        orderDate: new Date(),
+        paymentId: "",
+        payerId: "",
+        instructorId: studentViewCourseDetails?.instructorId,
+        instructorName: studentViewCourseDetails?.instructorName,
+        courseImage: studentViewCourseDetails?.image,
+        courseTitle: studentViewCourseDetails?.title,
+        courseId: studentViewCourseDetails?._id,
+        coursePricing: studentViewCourseDetails?.pricing,
+      };
+
+      const response = await createPaymentService(paymentPayload);
+
+      if (!response?.success) {
+        setPaymentError(response?.message || "Could not initiate payment.");
+        setIsProcessingPayment(false);
+        return;
+      }
+
+      const { orderId, razorpayOrderId, amount, currency, keyId } =
+        response.data;
+
+      sessionStorage.setItem("currentOrderId", JSON.stringify(orderId));
+
+      const options = {
+        key: keyId,
+        amount,
+        currency,
+        name: "LMS Learn",
+        description: studentViewCourseDetails?.title || "Course Purchase",
+        order_id: razorpayOrderId,
+        prefill: {
+          name: auth?.user?.userName || "",
+          email: auth?.user?.userEmail || "",
+        },
+        theme: {
+          color: "#111827",
+        },
+        handler: async function (razorpayResponse) {
+          try {
+            const captureResponse = await captureAndFinalizePaymentService({
+              razorpay_order_id: razorpayResponse.razorpay_order_id,
+              razorpay_payment_id: razorpayResponse.razorpay_payment_id,
+              razorpay_signature: razorpayResponse.razorpay_signature,
+              orderId,
+            });
+
+            if (captureResponse?.success) {
+              sessionStorage.removeItem("currentOrderId");
+              navigate("/student-courses");
+            } else {
+              setPaymentError(
+                captureResponse?.message || "Payment verification failed."
+              );
+            }
+          } catch {
+            setPaymentError("Payment verification failed. Please contact support.");
+          } finally {
+            setIsProcessingPayment(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setIsProcessingPayment(false);
+          },
+        },
+      };
+
+      const razorpayInstance = new window.Razorpay(options);
+      razorpayInstance.on("payment.failed", function (resp) {
+        setPaymentError(resp?.error?.description || "Payment failed.");
+        setIsProcessingPayment(false);
+      });
+      razorpayInstance.open();
+    } catch {
+      setPaymentError("Unable to start payment. Please try again.");
+      setIsProcessingPayment(false);
     }
   }
 
@@ -119,16 +203,10 @@ function StudentViewCourseDetailsPage() {
 
   useEffect(() => {
     if (!location.pathname.includes("course/details"))
-      setStudentViewCourseDetails(null),
-        setCurrentCourseDetailsId(null),
-        setCoursePurchaseId(null);
+      setStudentViewCourseDetails(null), setCurrentCourseDetailsId(null);
   }, [location.pathname]);
 
   if (loadingState) return <Skeleton />;
-
-  if (approvalUrl !== "") {
-    window.location.href = approvalUrl;
-  }
 
   const getIndexOfFreePreviewUrl =
     studentViewCourseDetails !== null
@@ -233,12 +311,19 @@ function StudentViewCourseDetailsPage() {
               </div>
               <div className="mb-4">
                 <span className="text-3xl font-bold">
-                  ${studentViewCourseDetails?.pricing}
+                  ₹{studentViewCourseDetails?.pricing}
                 </span>
               </div>
-              <Button onClick={handleCreatePayment} className="w-full">
-                Buy Now
+              <Button
+                onClick={handleCreatePayment}
+                disabled={isProcessingPayment}
+                className="w-full"
+              >
+                {isProcessingPayment ? "Processing..." : "Buy Now"}
               </Button>
+              {paymentError ? (
+                <p className="text-sm text-red-600 mt-2">{paymentError}</p>
+              ) : null}
             </CardContent>
           </Card>
         </aside>
